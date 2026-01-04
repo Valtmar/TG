@@ -9,6 +9,18 @@ const PORT = process.env.PORT || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const WEBAPP_URL = process.env.WEBAPP_URL || `http://localhost:${PORT}`;
 
+// Check if BOT_TOKEN is provided
+if (!BOT_TOKEN) {
+  console.error('ERROR: BOT_TOKEN is not defined!');
+  console.error('Please set BOT_TOKEN environment variable on Render.');
+  console.error('Available env vars:', Object.keys(process.env).filter(k => !k.includes('SECRET')));
+  process.exit(1);
+}
+
+console.log('BOT_TOKEN is set:', BOT_TOKEN.substring(0, 10) + '...');
+console.log('WEBAPP_URL:', WEBAPP_URL);
+console.log('PORT:', PORT);
+
 // Initialize bot
 const bot = new TelegramBot(BOT_TOKEN, { polling: true });
 
