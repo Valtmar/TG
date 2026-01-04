@@ -8,6 +8,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const WEBAPP_URL = process.env.WEBAPP_URL || `http://localhost:${PORT}`;
+const NODE_ENV = process.env.NODE_ENV || 'development';
 
 // Check if BOT_TOKEN is provided
 if (!BOT_TOKEN) {
@@ -17,12 +18,32 @@ if (!BOT_TOKEN) {
   process.exit(1);
 }
 
-console.log('BOT_TOKEN is set:', BOT_TOKEN.substring(0, 10) + '...');
-console.log('WEBAPP_URL:', WEBAPP_URL);
-console.log('PORT:', PORT);
+// Remove trailing slash from WEBAPP_URL if present
+const cleanWebAppUrl = WEBAPP_URL.replace(/\/$/, '');
 
-// Initialize bot
-const bot = new TelegramBot(BOT_TOKEN, { polling: true });
+console.log('BOT_TOKEN is set:', BOT_TOKEN.substring(0, 10) + '...');
+console.log('WEBAPP_URL:', cleanWebAppUrl);
+console.log('PORT:', PORT);
+console.log('Environment:', NODE_ENV);
+
+// Initialize bot based on environment
+let bot;
+if (NODE_ENV === 'production') {
+  // Use webhook for production (Render)
+  console.log('Initializing bot in WEBHOOK mode for production...');
+  bot = new TelegramBot(BOT_TOKEN, { webHook: true });
+
+  const webhookUrl = `${cleanWebAppUrl}/bot${BOT_TOKEN}`;
+  bot.setWebHook(webhookUrl).then(() => {
+    console.log('Webhook set successfully:', webhookUrl);
+  }).catch(err => {
+    console.error('Failed to set webhook:', err);
+  });
+} else {
+  // Use polling for local development
+  console.log('Initializing bot in POLLING mode for development...');
+  bot = new TelegramBot(BOT_TOKEN, { polling: true });
+}
 
 // Middleware
 app.use(bodyParser.json());
@@ -36,7 +57,7 @@ bot.onText(/\/start/, (msg) => {
   bot.sendMessage(chatId, `Привет, ${userName}! 👋\n\nДобро пожаловать в наше приложение!`, {
     reply_markup: {
       keyboard: [
-        [{ text: '🚀 Открыть приложение', web_app: { url: `${WEBAPP_URL}/app` } }]
+        [{ text: '🚀 Открыть приложение', web_app: { url: `${cleanWebAppUrl}/app` } }]
       ],
       resize_keyboard: true
     }
@@ -59,7 +80,7 @@ bot.onText(/\/app/, (msg) => {
   bot.sendMessage(chatId, 'Нажмите кнопку ниже, чтобы открыть приложение:', {
     reply_markup: {
       inline_keyboard: [
-        [{ text: '🚀 Запустить приложение', web_app: { url: `${WEBAPP_URL}/app` } }]
+        [{ text: '🚀 Запустить приложение', web_app: { url: `${cleanWebAppUrl}/app` } }]
       ]
     }
   });
@@ -79,6 +100,14 @@ bot.on('web_app_data', (msg) => {
     `Сообщение: ${data.message || 'Не указано'}`
   );
 });
+
+// Webhook endpoint for production
+if (NODE_ENV === 'production') {
+  app.post(`/bot${BOT_TOKEN}`, (req, res) => {
+    bot.processUpdate(req.body);
+    res.sendStatus(200);
+  });
+}
 
 // Web routes
 app.get('/', (req, res) => {
