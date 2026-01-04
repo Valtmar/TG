@@ -31,11 +31,19 @@ let bot;
 if (NODE_ENV === 'production') {
   // Use webhook for production (Render)
   console.log('Initializing bot in WEBHOOK mode for production...');
-  bot = new TelegramBot(BOT_TOKEN, { webHook: true });
+  bot = new TelegramBot(BOT_TOKEN, { webHook: { port: PORT } });
 
   const webhookUrl = `${cleanWebAppUrl}/bot${BOT_TOKEN}`;
-  bot.setWebHook(webhookUrl).then(() => {
+
+  // Delete webhook first to avoid conflicts
+  bot.deleteWebHook().then(() => {
+    console.log('Old webhook deleted');
+    return bot.setWebHook(webhookUrl);
+  }).then(() => {
     console.log('Webhook set successfully:', webhookUrl);
+    return bot.getWebHookInfo();
+  }).then(info => {
+    console.log('Current webhook info:', JSON.stringify(info, null, 2));
   }).catch(err => {
     console.error('Failed to set webhook:', err);
   });
